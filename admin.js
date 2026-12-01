@@ -1,6 +1,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import { getDatabase, ref, onValue, remove, update, set, push } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js';
+import { compareReservationsByUseDate } from './reservation-sort.js';
 
 // =========================================================================
 // Firebase 프로젝트 환경 설정 정보 (Config)
@@ -499,11 +500,12 @@ document.addEventListener('DOMContentLoaded', () => {
     let confirmedCount = 0;
     let totalSales = 0;
 
-    // 데이터를 최근 신청일순(역순)으로 정렬하기 위해 배열로 변환
+    // 이용 희망 날짜가 가까운 순으로 정렬한다.
+    // 같은 날짜는 주간, 야간, 종일 순이며, 완전히 같으면 접수 일시가 빠른 순이다.
     const sortedList = Object.entries(data).map(([key, value]) => ({
       key,
       ...value
-    })).sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+    })).sort(compareReservationsByUseDate);
 
     sortedList.forEach((res) => {
       totalCount++;
