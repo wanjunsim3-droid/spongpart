@@ -1,3 +1,4 @@
+import { recordAdReservation } from './click-monitor-client.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import { getDatabase, ref, set, push, onValue, remove, update } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js';
@@ -730,19 +731,21 @@ document.addEventListener('DOMContentLoaded', () => {
       createdAt: new Date().toISOString()
     };
 
-    if (useFirebase && db) {
-      try {
-        const reservationsRef = ref(db, 'reservations');
-        const newResRef = push(reservationsRef);
-        set(newResRef, newReservationData).catch(() => {
-          appendCloudReservation(newReservationData);
-        });
-      } catch (err) {
-        appendCloudReservation(newReservationData);
+    const saveReservation = async () => {
+      if (useFirebase && db) {
+        try {
+          const reservationsRef = ref(db, 'reservations');
+          await set(push(reservationsRef), newReservationData);
+          return true;
+        } catch {
+          return appendCloudReservation(newReservationData);
+        }
       }
-    } else {
-      appendCloudReservation(newReservationData);
-    }
+      return appendCloudReservation(newReservationData);
+    };
+    void saveReservation().then(saved => {
+      if (saved) recordAdReservation();
+    }).catch(() => {});
 
     // 예약 즉시 Gmail 알림 발송 (FormSubmit)
     try {
