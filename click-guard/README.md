@@ -125,13 +125,6 @@ window.SPONGE_CONFIG = { apiBase: 'https://sponge-click-guard.계정이름.worke
 처음 로그인하면 "인증 메일을 보낼까요?"가 나옵니다. 메일의 링크를 누른 뒤 로그아웃했다가 다시 로그인하면 됩니다.
 Firebase 계정이 아직 없는 관리자 이메일은 홈페이지의 회원가입으로 먼저 만들고 인증하세요.
 
-**⑥-2 옛 예약 옮기기 (처음 한 번만)**
-
-1. `admin.html`에 로그인 → 맨 아래 **옛 예약 저장소 옮기기** 열기
-2. **① 옛 예약 옮기기** → 목록에 기존 예약이 모두 보이는지 확인
-3. **② 옛 저장소 삭제** → 비밀번호가 공개돼 있던 공유 계정(`sync_db@sponge.local` 등)을 삭제합니다(되돌릴 수 없음)
-4. 끝나면 `legacy-migration.js`와 `admin.html`의 '옛 예약 저장소 옮기기' 영역은 지워도 됩니다.
-
 **⑦ 네이버 광고에서 '자동 추적 URL 파라미터' 켜기**
 
 네이버 광고 시스템의 광고 설정에서 **자동 추적 URL 파라미터** 사용을 켭니다. 그래야 광고로 들어온 접속 주소에 `n_keyword`, `n_query` 같은 값이 붙어서 광고 클릭인지, 어떤 키워드였는지 알 수 있습니다. 메뉴 위치는 네이버가 화면을 바꾸면 달라질 수 있으니 광고 시스템 도움말에서 '자동 추적 URL'로 검색하세요.
@@ -241,7 +234,6 @@ npm run test:smoke                 # (다른 창에서) 클릭 기록·판정·C
 | `../site-config.js` | Worker 주소 설정(한 곳) |
 | `../click-guard.js` | 홈페이지에 넣는 기록 스크립트 |
 | `../sponge-api.js` | 홈페이지·예약관리 화면의 예약 서버 호출 |
-| `../legacy-migration.js` | 옛 예약 저장소 옮기기·삭제(한 번만) |
 | `src/reservations.js` | 예약 API |
 | `src/firebase-auth.js` | 관리자 Firebase 로그인 토큰 검증 |
 | `src/index.js` | Worker: 기록 수집, 관리자 API, 자동 삭제 |

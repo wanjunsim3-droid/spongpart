@@ -2,7 +2,6 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebas
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, sendEmailVerification } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
 import { compareReservationsByUseDate } from './reservation-sort.js';
 import { apiRequest } from './sponge-api.js';
-import { fetchLegacyReservations, deleteLegacyStore } from './legacy-migration.js';
 
 // =========================================================================
 // Firebase 프로젝트 환경 설정 정보 (관리자 로그인에만 사용)
@@ -388,48 +387,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   } else {
     loginOverlay.style.display = 'flex';
-  }
-
-  // 9. 옛 예약 저장소 옮기기 (한 번만)
-  const migrateBtn = document.getElementById('btn-legacy-migrate');
-  const purgeBtn = document.getElementById('btn-legacy-purge');
-  const migrateStatus = document.getElementById('legacy-migrate-status');
-  if (migrateBtn) {
-    migrateBtn.addEventListener('click', async () => {
-      if (!confirm('예전 저장소의 예약을 새 예약 서버로 옮깁니다. 이미 옮긴 예약은 건너뜁니다. 진행할까요?')) return;
-      migrateBtn.disabled = true;
-      migrateStatus.textContent = '옛 예약을 읽는 중...';
-      try {
-        const legacy = await fetchLegacyReservations();
-        if (legacy === null) {
-          migrateStatus.textContent = '옛 저장소를 읽지 못했습니다. 이미 삭제되었을 수 있습니다.';
-          return;
-        }
-        const count = Object.keys(legacy).length;
-        const result = await adminApi('/api/admin/import', { method: 'POST', body: { reservations: legacy } });
-        migrateStatus.textContent = `옛 예약 ${count}건 중 ${result.imported}건을 새로 옮겼습니다(이미 있던 건은 건너뜀). 목록을 확인한 뒤 '옛 저장소 삭제'를 눌러 주세요.`;
-        if (purgeBtn) purgeBtn.disabled = false;
-        loadReservations();
-      } catch (err) {
-        migrateStatus.textContent = '';
-        handleApiError(err, '옮기기 실패');
-      } finally {
-        migrateBtn.disabled = false;
-      }
-    });
-  }
-  if (purgeBtn) {
-    purgeBtn.addEventListener('click', async () => {
-      if (!confirm('⚠️ 옛 저장소(공개 비밀번호를 쓰던 공유 계정)를 삭제합니다.\n되돌릴 수 없습니다. 새 목록에 예약이 모두 옮겨진 것을 확인하셨나요?')) return;
-      purgeBtn.disabled = true;
-      try {
-        const deleted = await deleteLegacyStore();
-        migrateStatus.textContent = `옛 저장소 공유 계정 ${deleted}개를 삭제했습니다.`;
-      } catch (err) {
-        migrateStatus.textContent = '삭제 실패: ' + err.message;
-        purgeBtn.disabled = false;
-      }
-    });
   }
 
   // =========================================================================
