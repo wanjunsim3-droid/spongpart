@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>스펀지파티룸 광고 유입 관리</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/dashboard.mjs"></script>
+</head>
+<body>
+  <header>
+    <h1>광고 유입 관리</h1>
+    <button id="logout" type="button" hidden>로그아웃</button>
+  </header>
+  <main>
+    <p id="message" role="status" aria-live="polite"></p>
+    <form id="login">
+      <label>관리자 이메일 <input name="email" type="email" autocomplete="username" required></label>
+      <label>비밀번호 <input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">로그인</button>
+    </form>
+    <div id="dashboard" hidden>
+      <section>
+        <h2>반복 유입 기준</h2>
+        <form id="thresholds">
+          <label>최근 10분 <input name="ten_minutes" type="number" min="2" max="1000" required></label>
+          <label>최근 1시간 <input name="one_hour" type="number" min="2" max="1000" required></label>
+          <label>최근 24시간 <input name="one_day" type="number" min="2" max="1000" required></label>
+          <button type="submit">기준 저장</button>
+        </form>
+      </section>
+      <section>
+        <div class="section-heading">
+          <h2>반복 유입 후보</h2>
+          <button id="refresh" type="button">새로고침</button>
+        </div>
+        <p>같은 IP의 24시간 유입을 집계합니다. 공유망과 예약 전환을 확인한 뒤 네이버 광고주센터에서 수동으로 처리하세요.</p>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>IP 식별자</th><th>최근 접속</th><th>10분</th><th>1시간</th><th>24시간</th><th>전환</th><th>평균 체류</th><th>검토 상태</th><th></th></tr></thead>
+            <tbody id="candidates"></tbody>
+          </table>
+        </div>
+        <p id="empty" hidden>현재 기준을 충족한 유입이 없습니다.</p>
+      </section>
+      <section id="details" hidden>
+        <h2 id="detail-heading" tabindex="-1">유입 상세</h2>
+        <div class="actions">
+          <label>검토 상태
+            <select id="review">
+              <option value="watch">검토 대기</option>
+              <option value="shared">공유망·정상 추정</option>
+              <option value="reported">신고 완료</option>
+              <option value="excluded">광고 노출 제한 등록</option>
+            </select>
+          </label>
+          <button id="save-review" type="button">상태 저장</button>
+          <button id="copy" type="button">IP 복사</button>
+          <output id="revealed"></output>
+          <label class="checkbox"><input id="include-ip" type="checkbox"> CSV에 원본 IP 포함</label>
+          <button id="export" type="button">신고용 CSV</button>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>광고 키워드</th><th>페이지</th><th>접속 시각</th><th>관측 체류</th><th>예약 신청 저장 시각</th></tr></thead>
+            <tbody id="visits"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

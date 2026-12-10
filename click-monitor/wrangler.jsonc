@@ -1,0 +1,19 @@
+{
+  "name": "spongpart-click-monitor",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-10",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "triggers": { "crons": ["15 * * * *"] },
+  "ratelimits": [
+    { "name": "COLLECT_LIMIT", "namespace_id": "101", "simple": { "limit": 90, "period": 60 } },
+    { "name": "LOGIN_LIMIT", "namespace_id": "102", "simple": { "limit": 8, "period": 60 } }
+  ],
+  "vars": {
+    "SITE_ORIGINS": "https://xn--hy1b43db4g7xi89b487a.kr",
+    "RETENTION_DAYS": "14"
+  }
+}
