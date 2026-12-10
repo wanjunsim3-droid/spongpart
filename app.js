@@ -1,6 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
-import { getDatabase, ref, set, push, onValue, remove, update } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js';
+import { apiRequest } from './sponge-api.js';
 
 // =========================================================================
 // Firebase 프로젝트 환경 설정 정보 (Config)
@@ -17,7 +17,6 @@ const firebaseConfig = {
 };
 
 let authService = null;
-let db = null;
 let useFirebase = false;
 
 // 예약 신청 시 알림 메일을 받을 Gmail 주소
@@ -28,254 +27,13 @@ if (firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY" && firebas
   try {
     const app = initializeApp(firebaseConfig);
     authService = getAuth(app);
-    db = getDatabase(app);
     useFirebase = true;
-    console.log("Firebase Auth 및 Realtime Database가 정상 연동되었습니다.");
+    console.log("Firebase 회원 로그인이 연동되었습니다.");
   } catch (err) {
     console.error("Firebase 초기화 실패, 로컬 임시 인증 모드로 대체합니다:", err);
   }
 } else {
   console.log("Firebase API Key가 예시용 값입니다. 브라우저 내부 가상 로그인 모드로 정상 작동합니다.");
-}
-
-// =========================================================================
-// Firebase Cloud Sync Store (RTDB 규칙 만료/차단 시 실시간 클라우드 동기화 엔진)
-// =========================================================================
-const CLOUD_SYNC_PASS = 'sponge_sync_db_2026';
-const CLOUD_SHARD_MAX = 5;
-const CLOUD_CHUNK_SIZE = 1850;
-const PHOTO_PREFIX = 'https://db.sponge.local/';
-const syncTokenCache = {};
-
-function getShardEmail(index) {
-  return index === 0 ? 'sync_db@sponge.local' : `sync_db_${index}@sponge.local`;
-}
-
-async function authRestCall(endpoint, payload) {
-  const url = `https://identitytoolkit.googleapis.com/v1/${endpoint}?key=${firebaseConfig.apiKey}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(errText || `HTTP ${res.status}`);
-  }
-  return res.json();
-}
-
-async function getShardToken(index) {
-  const cached = syncTokenCache[index];
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.token;
-  }
-  const email = getShardEmail(index);
-  let data;
-  try {
-    data = await authRestCall('accounts:signInWithPassword', {
-      email,
-      password: CLOUD_SYNC_PASS,
-      returnSecureToken: true
-    });
-  } catch (_) {
-    data = await authRestCall('accounts:signUp', {
-      email,
-      password: CLOUD_SYNC_PASS,
-      returnSecureToken: true
-    });
-  }
-  syncTokenCache[index] = {
-    token: data.idToken,
-    expiresAt: Date.now() + 45 * 60 * 1000
-  };
-  return data.idToken;
-}
-
-function encodeBase64Utf8(str) {
-  const bytes = new TextEncoder().encode(str);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function decodeBase64Utf8(b64) {
-  const normalized = b64.replace(/-/g, '+').replace(/_/g, '/');
-  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
-  const binary = atob(padded);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return new TextDecoder().decode(bytes);
-}
-
-function packReservations(dataObj) {
-  if (!dataObj || typeof dataObj !== 'object') return [];
-  return Object.entries(dataObj).map(([key, val]) => {
-    if (!val || typeof val !== 'object') return null;
-    if (val.name === '[수동 마감]' && val.status === 'confirmed') {
-      return ['M', key, val.date || '', val.createdAt || '', val.timeSlot || '', val.createdByAdmin || '', val.manualName || '', val.phone || '-', val.note || ''];
-    }
-    return [
-      'R',
-      key,
-      val.date || '',
-      val.name || '',
-      val.phone || '-',
-      String(val.guests ?? '0'),
-      String(val.price ?? '0'),
-      val.status || 'pending',
-      val.note || '',
-      val.createdAt || '',
-      val.brand || '',
-      val.timeSlot || '',
-      val.createdByAdmin || '',
-      val.manualName || ''
-    ];
-  }).filter(Boolean);
-}
-
-function unpackReservations(packedList) {
-  const result = {};
-  if (!Array.isArray(packedList)) return result;
-  packedList.forEach((item) => {
-    if (!Array.isArray(item)) return;
-    if (item[0] === 'M') {
-      const [, key, date, createdAt, timeSlot, createdByAdmin, manualName, phone, note] = item;
-      if (key && date) {
-        result[key] = {
-          name: '[수동 마감]',
-          phone: phone || '-',
-          manualName: manualName || '',
-          date,
-          timeSlot: timeSlot || '',
-          createdByAdmin: createdByAdmin || '',
-          guests: '0',
-          note: note ?? '관리자 페이지 달력에서 수동으로 예약 불가능(마감) 처리한 날짜입니다.',
-          price: '0',
-          status: 'confirmed',
-          createdAt: createdAt || new Date().toISOString()
-        };
-      }
-    } else if (item[0] === 'R') {
-      const [, key, date, name, phone, guests, price, status, note, createdAt, brand, timeSlot, createdByAdmin, manualName] = item;
-      if (key && date) {
-        result[key] = {
-          name: name || '예약자',
-          manualName: manualName || '',
-          phone: phone || '-',
-          date,
-          timeSlot: timeSlot || '',
-          createdByAdmin: createdByAdmin || '',
-          guests: guests || '0',
-          price: price || '0',
-          status: status || 'pending',
-          note: note || '',
-          createdAt: createdAt || new Date().toISOString(),
-          brand: brand || '스폰지 파티룸'
-        };
-      }
-    }
-  });
-  return result;
-}
-
-async function fetchCloudReservations() {
-  try {
-    const token0 = await getShardToken(0);
-    const lookup0 = await authRestCall('accounts:lookup', { idToken: token0 });
-    const user0 = lookup0.users && lookup0.users[0];
-    if (!user0) return {};
-
-    let meta = { v: 1, c: 0 };
-    if (user0.displayName && user0.displayName.startsWith('{')) {
-      try {
-        meta = JSON.parse(user0.displayName);
-      } catch (_) {
-        meta = { v: 1, c: 0 };
-      }
-    }
-
-    const chunkCount = Number(meta.c) || 0;
-    if (chunkCount <= 0) {
-      return {};
-    }
-
-    const extractChunk = (u) => {
-      const url = (u && u.photoUrl) || '';
-      return url.startsWith(PHOTO_PREFIX) ? url.slice(PHOTO_PREFIX.length) : '';
-    };
-
-    const chunks = [extractChunk(user0)];
-    if (chunkCount > 1) {
-      const extraPromises = [];
-      for (let i = 1; i < Math.min(chunkCount, CLOUD_SHARD_MAX); i++) {
-        extraPromises.push(
-          getShardToken(i)
-            .then((tok) => authRestCall('accounts:lookup', { idToken: tok }))
-            .then((res) => extractChunk(res.users && res.users[0]))
-        );
-      }
-      const extraChunks = await Promise.all(extraPromises);
-      chunks.push(...extraChunks);
-    }
-
-    const joined = chunks.join('');
-    if (!joined) return {};
-    const jsonStr = decodeBase64Utf8(joined);
-    const packed = JSON.parse(jsonStr);
-    return unpackReservations(packed);
-  } catch (err) {
-    console.warn('클라우드 예약 현황 조회 오류:', err);
-    return null;
-  }
-}
-
-async function appendCloudReservation(newReservation) {
-  try {
-    const existing = (await fetchCloudReservations()) || {};
-    const key = `res_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    existing[key] = newReservation;
-
-    const packed = packReservations(existing);
-    const encoded = encodeBase64Utf8(JSON.stringify(packed));
-    const chunks = [];
-    for (let i = 0; i < encoded.length; i += CLOUD_CHUNK_SIZE) {
-      chunks.push(encoded.slice(i, i + CLOUD_CHUNK_SIZE));
-    }
-    if (chunks.length > CLOUD_SHARD_MAX) return false;
-
-    const token0 = await getShardToken(0);
-    await authRestCall('accounts:update', {
-      idToken: token0,
-      displayName: JSON.stringify({ v: 1, c: chunks.length, t: Date.now() }),
-      photoUrl: PHOTO_PREFIX + chunks[0],
-      returnSecureToken: false
-    });
-
-    if (chunks.length > 1) {
-      const writes = [];
-      for (let i = 1; i < chunks.length; i++) {
-        writes.push(
-          getShardToken(i).then((tok) =>
-            authRestCall('accounts:update', {
-              idToken: tok,
-              photoUrl: PHOTO_PREFIX + chunks[i],
-              returnSecureToken: false
-            })
-          )
-        );
-      }
-      await Promise.all(writes);
-    }
-    return true;
-  } catch (err) {
-    console.warn('클라우드 예약 등록 백업 오류:', err);
-    return false;
-  }
 }
 
 // -------------------------------------------------------------------------
@@ -669,7 +427,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  bookingForm.addEventListener('submit', (e) => {
+  bookingForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     
     const agreeRules = document.getElementById('agree-rules');
@@ -716,32 +474,33 @@ document.addEventListener('DOMContentLoaded', () => {
       phone: phone,
       date: date,
       timeSlot,
-      dayType,
-      timeType,
-      hours,
       optionSummary,
       originalPrice: formattedOriginal,
-      discount: MEMBER_DISCOUNT,
       guests: guests,
       note: note,
       price: summaryPrice,
-      brand: brandName,
-      status: "pending",
-      createdAt: new Date().toISOString()
+      brand: brandName
     };
 
-    if (useFirebase && db) {
-      try {
-        const reservationsRef = ref(db, 'reservations');
-        const newResRef = push(reservationsRef);
-        set(newResRef, newReservationData).catch(() => {
-          appendCloudReservation(newReservationData);
-        });
-      } catch (err) {
-        appendCloudReservation(newReservationData);
-      }
-    } else {
-      appendCloudReservation(newReservationData);
+    // 예약 서버(Cloudflare Worker)에 저장. 저장이 확인된 뒤에만 완료 화면을 보여준다
+    const submitBtn = bookingForm.querySelector('[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      await apiRequest('/api/reservations', { method: 'POST', body: newReservationData });
+    } catch (err) {
+      alert(`⚠️ 예약 신청을 저장하지 못했습니다.\n${err.message}`);
+      if (err.status === 409) refreshBookedSlots();
+      return;
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+    refreshBookedSlots();
+
+    // 부정클릭 감시: 이 방문이 예약으로 이어졌음을 표시 (이름·연락처는 보내지 않음)
+    try {
+      if (window.spongeClickGuard) window.spongeClickGuard.conversion();
+    } catch (err) {
+      console.warn("클릭 감시 전환 기록 오류:", err);
     }
 
     // 예약 즉시 Gmail 알림 발송 (FormSubmit)
@@ -768,16 +527,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }).catch(err => console.warn('예약 메일 알림 실패:', err));
     } catch (err) {
       console.warn('예약 메일 알림 오류:', err);
-    }
-
-    // 로컬 가상 모드 백업 저장
-    try {
-      let mockReservations = JSON.parse(localStorage.getItem('mock_reservations') || '[]');
-      mockReservations.push(newReservationData);
-      localStorage.setItem('mock_reservations', JSON.stringify(mockReservations));
-      window.dispatchEvent(new Event('local-reservations-change'));
-    } catch (e) {
-      console.warn("LocalStorage 저장 오류:", e);
     }
 
     const successOption = document.getElementById('success-option');
@@ -997,89 +746,31 @@ document.addEventListener('DOMContentLoaded', () => {
   const nextMonthBtn = document.getElementById('next-month-btn');
 
   let calendarDate = new Date();
-  let rtdbBookDates = [];
-  let cloudBookDates = [];
-
-  function extractConfirmedDates(dataObjOrArr) {
-    const dates = new Set();
-    if (!dataObjOrArr) return [];
-    const values = Array.isArray(dataObjOrArr) ? dataObjOrArr : Object.values(dataObjOrArr);
-    values.forEach((res) => {
-      if (res && res.status === 'confirmed' && res.date) {
-        const slots = res.timeSlot === 'am' || res.timeSlot === 'pm' ? [res.timeSlot] : ['am', 'pm'];
-        slots.forEach(slot => dates.add(`${res.date}:${slot}`));
-      }
-    });
-    return Array.from(dates);
-  }
-
-  function getLocalConfirmedDates() {
+  // 예약 서버에서 '마감된 날짜·시간대'만 받아온다 (이름·연락처는 받지 않음)
+  async function refreshBookedSlots() {
     try {
-      const localRes = JSON.parse(localStorage.getItem('mock_reservations') || '[]');
-      const objRes = JSON.parse(localStorage.getItem('sponge_reservations_obj') || '{}');
-      return Array.from(new Set([
-        ...extractConfirmedDates(localRes),
-        ...extractConfirmedDates(objRes)
-      ]));
-    } catch (_) {
-      return [];
+      const { booked } = await apiRequest('/api/availability');
+      dynamicBookedDates = Array.isArray(booked) ? booked : [];
+    } catch (err) {
+      console.warn('예약 현황을 불러오지 못했습니다:', err.message);
     }
-  }
-
-  function rebuildDynamicBookedDates() {
-    const localDates = getLocalConfirmedDates();
-    dynamicBookedDates = Array.from(new Set([
-      ...rtdbBookDates,
-      ...cloudBookDates,
-      ...localDates
-    ]));
     renderCalendar();
     updateSlotAvailability();
   }
 
-  async function refreshCloudBookedDates() {
-    const cloudData = await fetchCloudReservations();
-    if (cloudData !== null) {
-      cloudBookDates = extractConfirmedDates(cloudData);
-      try {
-        localStorage.setItem('sponge_reservations_obj', JSON.stringify(cloudData));
-      } catch (_) {}
-      rebuildDynamicBookedDates();
-    }
-  }
-
   function syncBookedDates() {
-    rebuildDynamicBookedDates();
-    refreshCloudBookedDates();
+    // 예전 버전이 이 브라우저에 남긴 예약 사본(개인정보 포함)을 지운다
+    try {
+      localStorage.removeItem('sponge_reservations_obj');
+      localStorage.removeItem('mock_reservations');
+    } catch (_) {}
 
-    if (useFirebase && db) {
-      try {
-        const reservationsRef = ref(db, 'reservations');
-        onValue(
-          reservationsRef,
-          (snapshot) => {
-            const data = snapshot.val();
-            rtdbBookDates = extractConfirmedDates(data);
-            rebuildDynamicBookedDates();
-          },
-          () => {
-            refreshCloudBookedDates();
-          }
-        );
-      } catch (_) {
-        refreshCloudBookedDates();
-      }
-    }
-
-    window.addEventListener('local-reservations-change', rebuildDynamicBookedDates);
-    window.addEventListener('storage', rebuildDynamicBookedDates);
-    window.addEventListener('focus', refreshCloudBookedDates);
+    refreshBookedSlots();
+    window.addEventListener('focus', refreshBookedSlots);
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        refreshCloudBookedDates();
-      }
+      if (document.visibilityState === 'visible') refreshBookedSlots();
     });
-    setInterval(refreshCloudBookedDates, 15000);
+    setInterval(refreshBookedSlots, 60000);
   }
 
   function renderCalendar() {

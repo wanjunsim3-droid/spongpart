@@ -591,6 +591,22 @@
       </div>
     </section>
 
+    <!-- 옛 예약 저장소 옮기기 (한 번만 사용, 끝나면 이 영역을 지워도 됩니다) -->
+    <section class="glass-card table-section" style="margin-top: 24px;">
+      <details>
+        <summary style="cursor:pointer; font-weight:600;">옛 예약 저장소 옮기기 (처음 한 번만)</summary>
+        <p style="margin:12px 0; color: var(--text-secondary);">
+          예전 예약은 비밀번호가 공개된 공유 계정에 저장되어 있었습니다. ① 버튼으로 새 예약 서버로 옮기고,
+          목록에서 예약이 모두 보이는지 확인한 뒤 ② 버튼으로 옛 저장소를 삭제하세요.
+        </p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="btn-legacy-migrate" class="btn btn-secondary btn-sm">① 옛 예약 옮기기</button>
+          <button type="button" id="btn-legacy-purge" class="btn btn-secondary btn-sm" disabled>② 옛 저장소 삭제</button>
+        </div>
+        <p id="legacy-migrate-status" role="status" style="margin-top:12px;"></p>
+      </details>
+    </section>
+
   </main>
 
   <!-- Footer -->
@@ -623,6 +639,7 @@
     </form>
   </dialog>
   <!-- Firebase Scripts -->
-  <script type="module" src="./admin.js?v=2026120102"></script>
+  <script src="./site-config.js"></script>
+  <script type="module" src="./admin.js?v=2026121001"></script>
 </body>
 </html>

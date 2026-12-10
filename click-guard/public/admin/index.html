@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>광고 클릭 감시 | 스폰지 파티룸</title>
+  <link rel="stylesheet" href="./admin.css">
+</head>
+<body>
+  <!-- 로그인 -->
+  <main id="login-view" class="login" hidden>
+    <form id="login-form" class="card login-card">
+      <p class="brand"><span>SPONGE</span> 광고 클릭 감시</p>
+      <h1>관리자 로그인</h1>
+      <label for="login-password">비밀번호</label>
+      <input id="login-password" type="password" autocomplete="current-password" required>
+      <button type="submit" class="btn primary">로그인</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </main>
+
+  <!-- 대시보드 -->
+  <div id="app-view" hidden>
+    <header class="topbar">
+      <p class="brand"><span>SPONGE</span> 광고 클릭 감시</p>
+      <div class="range">
+        <div class="quick" role="group" aria-label="기간 빠른 선택">
+          <button type="button" class="chip" data-days="1">오늘</button>
+          <button type="button" class="chip" data-days="7">7일</button>
+          <button type="button" class="chip" data-days="30">30일</button>
+        </div>
+        <input id="from" type="date" aria-label="시작일">
+        <span>~</span>
+        <input id="to" type="date" aria-label="종료일">
+        <button type="button" id="btn-refresh" class="btn">조회</button>
+        <button type="button" id="btn-logout" class="btn ghost">로그아웃</button>
+      </div>
+    </header>
+
+    <main class="content">
+      <section class="tiles" aria-label="요약">
+        <div class="tile"><span>광고 클릭</span><strong id="t-clicks">-</strong><em id="t-ips"></em></div>
+        <div class="tile danger"><span>의심 IP · 높음</span><strong id="t-high">-</strong><em>여러 기준 초과</em></div>
+        <div class="tile warn"><span>의심 IP · 주의</span><strong id="t-watch">-</strong><em>한 가지 기준 초과</em></div>
+        <div class="tile ok"><span>예약 전환</span><strong id="t-conv">-</strong><em id="t-reload"></em></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>의심 IP</h2>
+            <p class="hint" id="rule-text"></p>
+          </div>
+          <div class="actions">
+            <button type="button" id="btn-copy-selected" class="btn">선택 IP 복사</button>
+            <button type="button" id="btn-copy-all" class="btn primary">미처리 의심 IP 전체 복사</button>
+            <a id="csv-suspects" class="btn" href="#" download>신고용 CSV</a>
+            <a id="csv-clicks" class="btn" href="#" download>광고 클릭 전체 CSV</a>
+          </div>
+        </div>
+        <label class="inline-check"><input type="checkbox" id="hide-done" checked> 처리 끝난 IP(차단·신고·오탐) 숨기기</label>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th><input type="checkbox" id="check-all" aria-label="모두 선택"></th>
+                <th>등급</th><th>IP</th><th>사유</th><th>클릭</th><th>평균 체류</th><th>키워드</th><th>네트워크</th><th>마지막 클릭</th><th>처리</th>
+              </tr>
+            </thead>
+            <tbody id="suspect-body"></tbody>
+          </table>
+        </div>
+        <p id="suspect-empty" class="empty" hidden>이 기간에 기준을 넘은 IP가 없습니다.</p>
+      </section>
+
+      <section class="card" id="detail-card" hidden>
+        <div class="card-head">
+          <h2>IP 상세 · <span id="detail-ip"></span></h2>
+          <button type="button" id="btn-detail-close" class="btn ghost">닫기</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>접속 시각</th><th>광고</th><th>키워드 / 검색어</th><th>방문 방식</th><th>체류</th><th>예약</th><th>브라우저</th></tr></thead>
+            <tbody id="detail-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>최근 광고 클릭</h2><p class="hint">최대 200건</p></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>접속 시각</th><th>IP</th><th>키워드 / 검색어</th><th>방문 방식</th><th>체류</th><th>예약</th></tr></thead>
+            <tbody id="recent-body"></tbody>
+          </table>
+        </div>
+        <p id="recent-empty" class="empty" hidden>이 기간에 광고로 들어온 접속이 없습니다.</p>
+      </section>
+
+      <section class="grid-2">
+        <form class="card" id="settings-form">
+          <div class="card-head"><h2>탐지 기준</h2></div>
+          <div class="fields">
+            <label>10분 안에 <input type="number" name="limit10m" min="1" max="100"> 회 이상</label>
+            <label>1시간 안에 <input type="number" name="limit1h" min="1" max="500"> 회 이상</label>
+            <label>하루에 <input type="number" name="limitDay" min="1" max="2000"> 회 이상</label>
+            <label>짧은 체류 기준 <input type="number" name="shortDwellSec" min="0" max="600"> 초 미만</label>
+            <label>공유 IP 경고: 기기 <input type="number" name="sharedIpUaCount" min="2" max="50"> 종 이상</label>
+            <label>기록 보관 <input type="number" name="retentionDays" min="7" max="365"> 일</label>
+            <label class="check"><input type="checkbox" name="ignoreReloads"> 새로고침·뒤로가기는 클릭으로 세지 않기</label>
+            <label class="check"><input type="checkbox" name="excludeConverted"> 예약 신청한 IP는 의심 목록에서 제외</label>
+          </div>
+          <button type="submit" class="btn primary">기준 저장</button>
+          <p id="settings-msg" class="hint" role="status"></p>
+        </form>
+
+        <div class="card">
+          <div class="card-head"><h2>예외 IP (매장·관리자)</h2></div>
+          <p class="hint">여기 등록한 IP는 의심 목록에 나오지 않습니다. 매장 와이파이, 사장님 휴대폰 등을 넣어 두세요.</p>
+          <form id="whitelist-form" class="row">
+            <input name="ip" placeholder="예: 211.234.10.20" aria-label="예외 IP" required>
+            <input name="memo" placeholder="메모(선택)" aria-label="메모">
+            <button type="submit" class="btn">추가</button>
+          </form>
+          <ul id="whitelist" class="list"></ul>
+          <p class="hint">내 기기에서는 사이트 주소 끝에 <code>?cg_ignore=1</code>을 붙여 한 번 접속하면 그 기기의 방문은 기록되지 않습니다(<code>?cg_ignore=0</code>으로 해제).</p>
+        </div>
+      </section>
+    </main>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+  <script src="./admin.js" defer></script>
+</body>
+</html>

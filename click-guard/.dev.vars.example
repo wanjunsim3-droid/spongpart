@@ -1,0 +1,6 @@
+# 로컬 테스트용 값. 이 파일을 .dev.vars 로 복사해서 쓰세요(.dev.vars는 Git에 올라가지 않음)
+ADMIN_PASSWORD=local-test-password
+SESSION_SECRET=local-only-secret-change-me-0123456789
+ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173,http://localhost:8787
+# 로컬 테스트에서 X-Test-IP 헤더로 IP를 바꿔 보낼 수 있게 함. 실제 배포에는 절대 넣지 말 것
+DEV_ALLOW_IP_HEADER=1

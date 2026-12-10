@@ -1,0 +1,31 @@
+# 스폰지파티룸 부정클릭 감시 Worker 설정
+name = "sponge-click-guard"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+workers_dev = true      # https://sponge-click-guard.<계정>.workers.dev 주소 사용
+preview_urls = false    # 버전별 미리보기 주소는 만들지 않음
+
+# 관리자 대시보드 화면(정적 파일)
+[assets]
+directory = "./public"
+
+# D1 데이터베이스 — `npx wrangler d1 create click-guard` 실행 후 나온 database_id로 바꾸세요
+[[d1_databases]]
+binding = "DB"
+database_name = "click-guard"
+database_id = "6daf2bd2-368b-4696-adcd-55d1b59164b8"
+
+# 매일 18:00 UTC(한국시간 03:00)에 보관 기간이 지난 기록 삭제
+[triggers]
+crons = ["0 18 * * *"]
+
+# 기록을 받아줄 사이트 주소(쉼표로 구분). 한글 도메인은 퓨니코드(xn--)로 적는다
+[vars]
+ALLOWED_ORIGINS = "https://xn--hy1b43db4g7xi89b487a.kr,https://www.xn--hy1b43db4g7xi89b487a.kr,https://wanjunsim3-droid.github.io"
+# 예약관리(admin.html) 로그인에 쓰는 Firebase 프로젝트와 관리자 이메일(쉼표로 구분). 이메일 인증을 마친 계정만 통과
+FIREBASE_PROJECT_ID = "spongpart-7dccd"
+ADMIN_EMAILS = "edusim71@gmail.com,edukim48@gmail.com,wanjunsim3@gmail.com"
+
+# 비밀값(코드에 적지 말 것): 아래 명령으로 등록
+#   npx wrangler secret put ADMIN_PASSWORD
+#   npx wrangler secret put SESSION_SECRET
