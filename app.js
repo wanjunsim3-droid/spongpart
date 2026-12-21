@@ -242,6 +242,31 @@ document.addEventListener('DOMContentLoaded', () => {
   const modalSummaryOption = document.getElementById('modal-summary-option');
   const modalOriginalPrice = document.getElementById('modal-original-price');
 
+  // Let customers adjust rental hours directly in the booking form.
+  const bookingSlotGroup = document.getElementById('booking-time-slot')?.closest('.form-group');
+  let modalHours = null;
+  if (bookingSlotGroup && hoursRange) {
+    const group = document.createElement('div');
+    group.className = 'form-group';
+    group.innerHTML = '<label for="booking-hours">이용 시간</label><select id="booking-hours" required style="width:100%;padding:12px;border:1px solid var(--border-glass);border-radius:8px;background:#130c25;color:#fff;font:inherit"></select><p id="booking-hours-hint" style="font-size:13px;margin-top:8px"></p>';
+    bookingSlotGroup.after(group);
+    modalHours = group.querySelector('select');
+    modalHours.addEventListener('change', () => {
+      hoursRange.value = modalHours.value;
+      updateCalculator();
+    });
+  }
+
+  function syncDayFromBookingDate() {
+    const value = document.getElementById('booking-date')?.value;
+    if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+    const [year, month, day] = value.split('-').map(Number);
+    const weekday = new Date(year, month - 1, day).getDay();
+    const weekend = weekday === 0 || weekday === 5 || weekday === 6;
+    if (dayWeekend) dayWeekend.checked = weekend;
+    if (dayWeekday) dayWeekday.checked = !weekend;
+  }
+
   function updateCalculator() {
     const dayType = (dayWeekend && dayWeekend.checked) ? 'weekend' : 'weekday';
     const timeType = (timeNight && timeNight.checked) ? 'night' : 'day';
@@ -259,6 +284,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const hours = hoursRange ? parseInt(hoursRange.value, 10) : minHours;
+    if (modalHours) {
+      modalHours.replaceChildren();
+      for (let h = minHours; h <= 8; h++) {
+        modalHours.add(new Option(h + '시간', String(h)));
+      }
+      modalHours.value = String(hours);
+      document.getElementById('booking-hours-hint').textContent = '선택한 조건의 최소 이용시간은 ' + minHours + '시간입니다.';
+    }
     const originalPrice = calculatePrice(dayType, timeType, hours);
 
     let hintText = "최소 2시간부터 최대 8시간까지 예약 가능";
@@ -383,7 +416,11 @@ document.addEventListener('DOMContentLoaded', () => {
     bookingDateInput.value = `${yyyy}-${mm}-${dd}`;
     bookingDateInput.min = `${yyyy}-${mm}-${dd}`;
 
-    bookingDateInput.addEventListener('change', updateSlotAvailability);
+    bookingDateInput.addEventListener('change', () => {
+      syncDayFromBookingDate();
+      updateCalculator();
+      updateSlotAvailability();
+    });
     bookingDateInput.addEventListener('click', () => {
       if (typeof bookingDateInput.showPicker === 'function') {
         try {
@@ -396,6 +433,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function openBookingModal() {
+    syncDayFromBookingDate();
     updateCalculator();
     updateSlotAvailability();
     if (bookingForm) bookingForm.style.display = 'block';
