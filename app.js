@@ -216,8 +216,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // =========================================================================
   // 3. Realtime Rental Price Calculator & Member 50,000 KRW Discount
   // =========================================================================
-  const MEMBER_DISCOUNT = 50000; // 회원 가입 5만원 특별 할인 혜택
+  const isSpongeSite = !window.location.pathname.includes('ddanddara');
   let currentAuthUser = null;
+  const hasMemberDiscount = () => isSpongeSite ? Boolean(currentAuthUser && useFirebase && authService?.currentUser) : true;
+  const getDiscountAmount = (price) => isSpongeSite ? (hasMemberDiscount() ? Math.round(price * 0.10) : 0) : Math.min(price, 50000);
+  const getDiscountLabel = () => isSpongeSite ? (hasMemberDiscount() ? '회원 10% 할인 적용' : '') : '5만원 할인적용';
 
   const dayWeekday = document.getElementById('day-weekday');
   const dayWeekend = document.getElementById('day-weekend');
@@ -331,14 +334,31 @@ document.addEventListener('DOMContentLoaded', () => {
       if (modalOriginalPrice) modalOriginalPrice.textContent = '';
       if (modalSummaryOption) modalSummaryOption.textContent = `해당 시간대의 최소 이용시간은 ${minHours}시간입니다.`;
     } else {
-      const finalPrice = Math.max(0, originalPrice - MEMBER_DISCOUNT);
+      const finalPrice = Math.max(0, originalPrice - getDiscountAmount(originalPrice));
       const formattedOriginalPrice = originalPrice.toLocaleString('ko-KR');
       const formattedFinalPrice = finalPrice.toLocaleString('ko-KR');
+      if (isSpongeSite) {
+        const discount = getDiscountAmount(originalPrice);
+        const discountRow = document.getElementById('calc-discount-row');
+        const normalRow = document.getElementById('original-price-row');
+        const modalDiscount = document.getElementById('modal-discount-info');
+        if (discountRow) {
+          discountRow.style.display = discount ? '' : 'none';
+          const amount = discountRow.querySelector('.discount-amount');
+          if (amount) amount.textContent = '-₩' + discount.toLocaleString('ko-KR');
+        }
+        if (normalRow) normalRow.style.display = discount ? '' : 'none';
+        if (modalDiscount) {
+          modalDiscount.style.display = discount ? 'flex' : 'none';
+          const amount = modalDiscount.querySelector('span:last-child');
+          if (amount) amount.textContent = '-₩' + discount.toLocaleString('ko-KR');
+        }
+      }
 
       if (calcOriginalPrice) calcOriginalPrice.textContent = `₩${formattedOriginalPrice}`;
       if (priceDisplay) priceDisplay.textContent = formattedFinalPrice;
       if (modalSummaryPrice) modalSummaryPrice.textContent = formattedFinalPrice;
-      if (modalOriginalPrice) modalOriginalPrice.textContent = `(정상가 ₩${formattedOriginalPrice})`;
+      if (modalOriginalPrice) modalOriginalPrice.textContent = (!isSpongeSite || hasMemberDiscount()) ? `(정상가 ₩${formattedOriginalPrice})` : "";
       if (modalSummaryOption) {
         modalSummaryOption.textContent = `${dayLabel} / ${timeLabel.split(' ')[0]} / ${hours}시간`;
       }
@@ -483,12 +503,12 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    const finalPrice = Math.max(0, originalPrice - MEMBER_DISCOUNT);
+    const finalPrice = Math.max(0, originalPrice - getDiscountAmount(originalPrice));
     const dayLabel = dayType === 'weekday' ? '주중(월~목)' : '주말(금~일)';
     const timeLabel = timeType === 'day' ? '주간' : '야간';
     const summaryPrice = finalPrice.toLocaleString('ko-KR');
     const formattedOriginal = originalPrice.toLocaleString('ko-KR');
-    const optionSummary = `${dayLabel} / ${timeLabel} / ${hours}시간 / ₩${summaryPrice} (5만원 할인적용)`;
+    const optionSummary = `${dayLabel} / ${timeLabel} / ${hours}시간 / ₩${summaryPrice}${getDiscountLabel() ? ` (${getDiscountLabel()})` : ""}`;
 
     const name = document.getElementById('user-name').value;
     const phone = document.getElementById('user-phone').value;
@@ -552,7 +572,7 @@ document.addEventListener('DOMContentLoaded', () => {
           '이용 날짜': date,
           '이용 조건': `${dayLabel} / ${fullTimeLabel} / ${hours}시간`,
           '이용 인원': `${guests}명`,
-          '결제 예상 금액': `₩${summaryPrice} (정상가 ₩${formattedOriginal}, 회원 5만원 할인 적용)`,
+          '결제 예상 금액': `₩${summaryPrice} (정상가 ₩${formattedOriginal}${getDiscountLabel() ? `, ${getDiscountLabel()}` : ''})`,
           '추가 요청사항': note,
           '신청 시각': new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })
         }),
@@ -568,6 +588,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (successOption) successOption.textContent = `${dayLabel} ${timeLabel} ${hours}시간`;
     if (successGuests) successGuests.textContent = `${guests}명`;
     if (successPrice) successPrice.textContent = `₩${summaryPrice}`;
+    const successTag = document.getElementById('success-discount-tag');
+    if (successTag) { successTag.textContent = getDiscountLabel() ? `(${getDiscountLabel()})` : ''; successTag.style.display = getDiscountLabel() ? '' : 'none'; }
 
     if (bookingForm) bookingForm.style.display = 'none';
     if (bookingSuccessView) bookingSuccessView.style.display = 'block';
@@ -668,7 +690,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       registerUser(nickname, email, password, phone)
         .then(() => {
-          alert(`🎉 축하합니다! 회원가입 완료로 50,000원 추가 할인 혜택이 적용됩니다!\n${nickname}님, 환영합니다!`);
+          alert(isSpongeSite ? `회원가입이 완료되었습니다. 로그인한 회원에게 이용요금 10% 할인이 적용됩니다.\n${nickname}님, 환영합니다!` : `🎉 축하합니다! 회원가입 완료로 50,000원 추가 할인 혜택이 적용됩니다!\n${nickname}님, 환영합니다!`);
           signupForm.reset();
           closeAuthModal();
         })
@@ -686,7 +708,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       loginUser(email, password)
         .then(() => {
-          alert("🔓 로그인이 완료되었습니다. 50,000원 회원 할인이 적용됩니다.");
+          alert(isSpongeSite ? "로그인이 완료되었습니다. 회원 이용요금 10% 할인이 적용됩니다." : "🔓 로그인이 완료되었습니다. 50,000원 회원 할인이 적용됩니다.");
           loginForm.reset();
           closeAuthModal();
         })
