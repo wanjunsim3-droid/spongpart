@@ -1745,3 +1745,8 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
   .calendar-day-cell.booking-day-cell { min-width: 0 !important; padding: 3px 1px !important; gap: 3px !important; }
   .booking-calendar-slot { min-width: 0 !important; width: 100% !important; min-height: 38px !important; padding: 2px 0 !important; font-size: 9px !important; line-height: 1.2 !important; white-space: normal !important; word-break: keep-all !important; overflow-wrap: anywhere !important; }
 }
+
+/* Keep weekday headings and all date cells aligned at every screen size. */
+.calendar-weekdays, .calendar-days-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.calendar-day-cell { min-width: 0; }
+.booking-calendar-slot { white-space: normal; overflow-wrap: anywhere; }
