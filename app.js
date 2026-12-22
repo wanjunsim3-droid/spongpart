@@ -49,9 +49,11 @@ async function registerUser(nickname, email, password, phone) {
   const credential = await createUserWithEmailAndPassword(authService, email, password);
   try {
     await updateProfile(credential.user, { displayName: nickname });
-    await set(ref(memberDatabase, 'memberProfiles/' + credential.user.uid), {
-      name: nickname, email: credential.user.email, phone, createdAt: Date.now()
-    });
+    if (phone) {
+      await set(ref(memberDatabase, 'memberProfiles/' + credential.user.uid), {
+        name: nickname, email: credential.user.email, phone, createdAt: Date.now()
+      });
+    }
     return credential.user;
   } catch (err) {
     try { await deleteUser(credential.user); } catch (cleanupError) { await signOut(authService).catch(() => {}); }
@@ -673,8 +675,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const email = document.getElementById('signup-email').value;
       const password = document.getElementById('signup-password').value;
       const passwordConfirm = document.getElementById('signup-password-confirm').value;
-      const phone = document.getElementById('signup-phone').value.replace(/[\s()-]/g, '');
-      if (!/^01[016789][0-9]{7,8}$/.test(phone)) {
+      const phoneField = document.getElementById('signup-phone');
+      const phone = phoneField ? phoneField.value.replace(/[\s()-]/g, '') : '';
+      if (isSpongeSite && !/^01[016789][0-9]{7,8}$/.test(phone)) {
         alert('올바른 휴대전화번호를 입력해 주세요.');
         return;
       }
@@ -690,6 +693,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
       registerUser(nickname, email, password, phone)
         .then(() => {
+          if (currentAuthUser) currentAuthUser.displayName = nickname;
+          if (userNicknameDisplay) userNicknameDisplay.textContent = nickname;
+          if (userNameInput) userNameInput.value = nickname;
           alert(isSpongeSite ? `회원가입이 완료되었습니다. 로그인한 회원에게 이용요금 10% 할인이 적용됩니다.\n${nickname}님, 환영합니다!` : `🎉 축하합니다! 회원가입 완료로 50,000원 추가 할인 혜택이 적용됩니다!\n${nickname}님, 환영합니다!`);
           signupForm.reset();
           closeAuthModal();
