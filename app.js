@@ -1,5 +1,6 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js';
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile, deleteUser } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js';
+import { getDatabase, ref, set } from 'https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js';
 import { apiRequest } from './sponge-api.js';
 
 // =========================================================================
@@ -17,6 +18,7 @@ const firebaseConfig = {
 };
 
 let authService = null;
+let memberDatabase = null;
 let useFirebase = false;
 
 // 예약 신청 시 알림 메일을 받을 Gmail 주소
@@ -27,6 +29,7 @@ if (firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY" && firebas
   try {
     const app = initializeApp(firebaseConfig);
     authService = getAuth(app);
+    memberDatabase = getDatabase(app);
     useFirebase = true;
     console.log("Firebase 회원 로그인이 연동되었습니다.");
   } catch (err) {
@@ -39,28 +42,20 @@ if (firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY" && firebas
 // -------------------------------------------------------------------------
 // 회원 가입 및 로그인 공통 인터페이스 (하이브리드 모드 지원)
 // -------------------------------------------------------------------------
-function registerUser(nickname, email, password) {
-  if (useFirebase && authService) {
-    return createUserWithEmailAndPassword(authService, email, password)
-      .then((userCredential) => {
-        return updateProfile(userCredential.user, {
-          displayName: nickname
-        }).then(() => userCredential.user);
-      });
-  } else {
-    return new Promise((resolve, reject) => {
-      let users = JSON.parse(localStorage.getItem('mock_users') || '[]');
-      if (users.find(u => u.email === email)) {
-        reject(new Error("이미 가입된 이메일 주소입니다."));
-        return;
-      }
-      const newUser = { nickname, email, password };
-      users.push(newUser);
-      localStorage.setItem('mock_users', JSON.stringify(users));
-      localStorage.setItem('mock_current_user', JSON.stringify(newUser));
-      window.dispatchEvent(new Event('local-auth-change'));
-      resolve(newUser);
+async function registerUser(nickname, email, password, phone) {
+  if (!useFirebase || !authService || !memberDatabase) {
+    throw new Error('회원가입 서비스에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.');
+  }
+  const credential = await createUserWithEmailAndPassword(authService, email, password);
+  try {
+    await updateProfile(credential.user, { displayName: nickname });
+    await set(ref(memberDatabase, 'memberProfiles/' + credential.user.uid), {
+      name: nickname, email: credential.user.email, phone, createdAt: Date.now()
     });
+    return credential.user;
+  } catch (err) {
+    try { await deleteUser(credential.user); } catch (cleanupError) { await signOut(authService).catch(() => {}); }
+    throw new Error('회원정보 저장에 실패했습니다. 다시 시도하거나 관리자에게 문의해 주세요.');
   }
 }
 
@@ -590,6 +585,15 @@ document.addEventListener('DOMContentLoaded', () => {
   
   const loginForm = document.getElementById('login-form');
   const signupForm = document.getElementById('signup-form');
+  if (signupForm) {
+    const emailGroup = signupForm.querySelector('#signup-email')?.closest('.form-group');
+    if (emailGroup && !document.getElementById('signup-phone')) {
+      emailGroup.insertAdjacentHTML('afterend', '<div class="form-group"><label for="signup-phone">휴대전화번호</label><input type="tel" id="signup-phone" required autocomplete="tel" inputmode="tel" maxlength="16" placeholder="010-1234-5678"></div>');
+    }
+    const privacyText = signupForm.querySelector('.rules-container > div:first-child');
+    if (privacyText) privacyText.innerHTML = '<strong style="color: var(--text-primary);">[개인정보 수집 및 이용 동의]</strong><br>• 수집항목: 성함(닉네임), 이메일 주소, 휴대전화번호<br>• 수집목적: 회원제 서비스 이용 및 예약 안내 제공<br>• 보유기간: 회원 탈퇴 요청 처리 시 파기 (법령상 보관이 필요한 경우 제외)<br>• 정보관리자(개인정보보호책임자): 심완준 (010-8280-8245)';
+  }
+
   
   const userProfileBadge = document.getElementById('user-profile-badge');
   const userNicknameDisplay = document.getElementById('user-nickname-display');
@@ -647,6 +651,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const email = document.getElementById('signup-email').value;
       const password = document.getElementById('signup-password').value;
       const passwordConfirm = document.getElementById('signup-password-confirm').value;
+      const phone = document.getElementById('signup-phone').value.replace(/[\s()-]/g, '');
+      if (!/^01[016789][0-9]{7,8}$/.test(phone)) {
+        alert('올바른 휴대전화번호를 입력해 주세요.');
+        return;
+      }
 
       if (password !== passwordConfirm) {
         alert("비밀번호가 일치하지 않습니다. 다시 확인해 주세요.");
@@ -657,7 +666,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
 
-      registerUser(nickname, email, password)
+      registerUser(nickname, email, password, phone)
         .then(() => {
           alert(`🎉 축하합니다! 회원가입 완료로 50,000원 추가 할인 혜택이 적용됩니다!\n${nickname}님, 환영합니다!`);
           signupForm.reset();
